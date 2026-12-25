@@ -2,108 +2,208 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090d18">
-  <title>SK BUILD APK</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090d18">
+    <meta name="description" content="SK BUILD APK - Android App Studio">
+    <title>SK BUILD APK</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="app">
 
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">SK</div>
-      <div>
-        <h2>SK BUILD APK</h2>
-        <small>ANDROID APP STUDIO</small>
-      </div>
-    </div>
-    <button class="profile">SK</button>
-  </header>
-
-  <main>
-
-    <section class="welcome">
-      <span class="status">● APK STUDIO</span>
-      <h1>Build Your<br><span>Dream App.</span></h1>
-      <p>Turn your HTML projects into Android applications with ease.</p>
-      <button class="primary-btn" onclick="document.getElementById('project').scrollIntoView({behavior:'smooth'})">
-        ＋ Create New App
-      </button>
-    </section>
-
-    <section class="stats">
-      <div class="stat-card">
-        <span>PROJECTS</span>
-        <h2 id="projectCount">0</h2>
-      </div>
-      <div class="stat-card">
-        <span>BUILDS</span>
-        <h2 id="buildCount">0</h2>
-      </div>
-    </section>
-
-    <section class="section" id="project">
-      <div class="section-heading">
-        <h2>New Project</h2>
-        <span>01 / SETUP</span>
-      </div>
-
-      <div class="project-card">
-        <label>APPLICATION NAME</label>
-        <input id="appName" type="text" placeholder="My Awesome App">
-
-        <label>PACKAGE NAME</label>
-        <input id="packageName" type="text"
-          placeholder="com.example.myapp">
-
-        <label>UPLOAD YOUR PROJECT</label>
-        <div class="upload-box">
-          <div class="upload-icon">↑</div>
-          <h3>Choose Project Files</h3>
-          <p>Upload your HTML, CSS, JS or ZIP project</p>
-          <input type="file" id="projectFile"
-            accept=".zip,.html,.htm" multiple>
+    <!-- TOP BAR -->
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-icon">SK</div>
+            <div>
+                <h2>SK BUILD APK</h2>
+                <small>ANDROID APP STUDIO</small>
+            </div>
         </div>
 
-        <label>APP ICON (OPTIONAL)</label>
-        <input type="file" id="appIcon" accept="image/*">
+        <button class="profile" type="button">SK</button>
+    </header>
 
-        <button class="build-btn" onclick="startBuild()">
-          ⚡ Start Building APK
-        </button>
+    <main>
 
-        <p class="notice" id="message">
-          Your project is ready for setup.
-        </p>
-      </div>
-    </section>
+        <!-- WELCOME -->
+        <section class="welcome">
+            <span class="status">● APK STUDIO</span>
 
-    <section class="section">
-      <div class="section-heading">
-        <h2>My Projects</h2>
-        <span>RECENT</span>
-      </div>
-      <div class="empty-card">
-        <div>📁</div>
-        <h3>No Projects Yet</h3>
-        <p>Your saved projects will appear here.</p>
-      </div>
-    </section>
+            <h1>
+                Build Your<br>
+                <span>Dream App.</span>
+            </h1>
 
-  </main>
+            <p>
+                Turn your HTML projects into Android applications with ease.
+            </p>
 
-  <nav class="bottom-nav">
-    <a href="#">⌂<small>Home</small></a>
-    <a href="#project">＋<small>New App</small></a>
-    <a href="#">▣<small>Projects</small></a>
-    <a href="#">⚙<small>Settings</small></a>
-  </nav>
+            <button
+                class="primary-btn"
+                type="button"
+                onclick="document.getElementById('project').scrollIntoView({behavior:'smooth'})">
+
+                ＋ Create New App
+            </button>
+        </section>
+
+        <!-- STATISTICS -->
+        <section class="stats">
+
+            <div class="stat-card">
+                <span>PROJECTS</span>
+                <h2 id="projectCount">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>BUILDS</span>
+                <h2 id="buildCount">0</h2>
+            </div>
+
+        </section>
+
+        <!-- NEW PROJECT -->
+        <section class="section" id="project">
+
+            <div class="section-heading">
+                <h2>New Project</h2>
+                <span>01 / SETUP</span>
+            </div>
+
+            <div class="project-card">
+
+                <label for="appName">APPLICATION NAME</label>
+
+                <input
+                    id="appName"
+                    type="text"
+                    placeholder="My Awesome App"
+                    maxlength="60"
+                    autocomplete="off"
+                >
+
+                <label for="packageName">PACKAGE NAME</label>
+
+                <input
+                    id="packageName"
+                    type="text"
+                    placeholder="com.example.myapp"
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+
+                <label for="projectFile">UPLOAD YOUR PROJECT</label>
+
+                <div class="upload-box">
+
+                    <div class="upload-icon">↑</div>
+
+                    <h3>Choose Project Files</h3>
+
+                    <p>
+                        Upload your HTML, CSS, JS or ZIP project
+                    </p>
+
+                    <input
+                        type="file"
+                        id="projectFile"
+                        accept=".zip,.html,.htm,.css,.js,.json,.png,.jpg,.jpeg,.svg,.webp,.woff,.woff2"
+                        multiple
+                    >
+
+                </div>
+
+                <label for="appIcon">APP ICON (OPTIONAL)</label>
+
+                <input
+                    type="file"
+                    id="appIcon"
+                    accept="image/png,image/jpeg,image/webp"
+                >
+
+                <!-- BUILD BUTTON -->
+                <button
+                    class="build-btn"
+                    id="buildButton"
+                    type="button"
+                    onclick="startBuild()">
+
+                    ⚡ Start Building APK
+
+                </button>
+
+                <p
+                    class="notice"
+                    id="message"
+                    role="status"
+                    aria-live="polite">
+
+                    Your project is ready for setup.
+
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- MY PROJECTS -->
+        <section class="section" id="myProjects">
+
+            <div class="section-heading">
+                <h2>My Projects</h2>
+                <span>RECENT</span>
+            </div>
+
+            <div class="empty-card" id="emptyProjects">
+
+                <div>📁</div>
+
+                <h3>No Projects Yet</h3>
+
+                <p>
+                    Your saved projects will appear here.
+                </p>
+
+            </div>
+
+            <div id="projectsList"></div>
+
+        </section>
+
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav">
+
+        <a href="#" aria-label="Home">
+            ⌂
+            <small>Home</small>
+        </a>
+
+        <a href="#project" aria-label="New App">
+            ＋
+            <small>New App</small>
+        </a>
+
+        <a href="#myProjects" aria-label="Projects">
+            ▣
+            <small>Projects</small>
+        </a>
+
+        <a href="#" aria-label="Settings">
+            ⚙
+            <small>Settings</small>
+        </a>
+
+    </nav>
 
 </div>
 
-<script src="script.js"></script>
+<!-- JAVASCRIPT -->
+<script src="script.js" defer></script>
+
 </body>
 </html>
