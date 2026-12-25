@@ -1,0 +1,296 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #090d18;
+  --card: #131b2b;
+  --blue: #3478ff;
+  --cyan: #13d5d0;
+  --text: #f5f7ff;
+  --muted: #8d9ab1;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+.app {
+  max-width: 600px;
+  margin: auto;
+  min-height: 100vh;
+  padding-bottom: 90px;
+}
+
+.topbar {
+  height: 75px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #101827;
+  border-bottom: 1px solid #202b40;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 45px;
+  height: 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #3478ff, #13d5d0);
+  color: white;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.brand h2 {
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.brand small {
+  color: var(--cyan);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.profile {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--cyan);
+  background: #17283c;
+  color: white;
+  font-weight: bold;
+}
+
+main {
+  padding: 20px;
+}
+
+.welcome {
+  padding: 28px 22px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #172a4b, #10202d);
+  border: 1px solid #28466c;
+}
+
+.status {
+  color: var(--cyan);
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.welcome h1 {
+  font-size: 36px;
+  line-height: 1.2;
+  margin: 22px 0 12px;
+}
+
+.welcome h1 span {
+  color: var(--cyan);
+}
+
+.welcome p {
+  color: #aab7cc;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+
+button {
+  cursor: pointer;
+}
+
+.primary-btn,
+.build-btn {
+  border: none;
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 15px 20px;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #3478ff, #13bfc9);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+  margin: 22px 0 30px;
+}
+
+.stat-card {
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid #26334a;
+  border-radius: 16px;
+}
+
+.stat-card span {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.stat-card h2 {
+  font-size: 28px;
+  margin-top: 12px;
+}
+
+.section {
+  margin-top: 28px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.section-heading h2 {
+  font-size: 19px;
+}
+
+.section-heading span {
+  color: var(--cyan);
+  font-size: 10px;
+}
+
+.project-card,
+.empty-card {
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid #26334a;
+  border-radius: 18px;
+}
+
+.project-card label {
+  display: block;
+  color: #aab7cc;
+  font-size: 10px;
+  letter-spacing: 1px;
+  margin: 20px 0 9px;
+}
+
+.project-card input:not([type="file"]) {
+  width: 100%;
+  padding: 14px;
+  color: white;
+  background: #0b1220;
+  border: 1px solid #33415a;
+  border-radius: 10px;
+  outline: none;
+}
+
+.project-card input:focus {
+  border-color: var(--cyan);
+}
+
+.upload-box {
+  padding: 25px 12px;
+  text-align: center;
+  border: 1px dashed #3478ff;
+  border-radius: 14px;
+  background: #101c30;
+}
+
+.upload-icon {
+  font-size: 30px;
+  color: var(--cyan);
+  margin-bottom: 10px;
+}
+
+.upload-box h3 {
+  font-size: 15px;
+}
+
+.upload-box p,
+.empty-card p {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 9px;
+}
+
+.upload-box input {
+  width: 100%;
+  margin-top: 18px;
+  color: #cbd6e9;
+  font-size: 12px;
+}
+
+.build-btn {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.notice {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 15px;
+  text-align: center;
+}
+
+.empty-card {
+  text-align: center;
+  padding: 30px 15px;
+}
+
+.empty-card div {
+  font-size: 35px;
+  margin-bottom: 12px;
+}
+
+.empty-card h3 {
+  font-size: 15px;
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 600px;
+  height: 70px;
+  background: #111a29;
+  border-top: 1px solid #29364b;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.bottom-nav a {
+  color: #aab7cc;
+  text-decoration: none;
+  font-size: 21px;
+  text-align: center;
+}
+
+.bottom-nav small {
+  display: block;
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+@media (max-width: 380px) {
+  .welcome h1 {
+    font-size: 30px;
+  }
+
+  main {
+    padding: 14px;
+  }
+}
