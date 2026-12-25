@@ -1,3 +1,4 @@
+
 const projectFile = document.getElementById("projectFile");
 const appName = document.getElementById("appName");
 const packageName = document.getElementById("packageName");
@@ -8,92 +9,74 @@ let selectedFiles = [];
 projectFile.addEventListener("change", function () {
     selectedFiles = Array.from(this.files);
 
-    if (selectedFiles.length === 0) {
-        message.textContent = "No project selected.";
-        return;
-    }
-
-    const hasZip = selectedFiles.some(file =>
-        file.name.toLowerCase().endsWith(".zip")
-    );
-
-    const hasHtml = selectedFiles.some(file =>
-        /\.(html|htm)$/i.test(file.name)
-    );
-
-    if (!hasZip && !hasHtml) {
-        message.textContent =
-            "Please select an HTML file or ZIP project.";
-        selectedFiles = [];
-        this.value = "";
-        return;
-    }
-
-    message.textContent =
-        selectedFiles.length + " file(s) selected successfully.";
+    message.textContent = selectedFiles.length
+        ? selectedFiles.length + " file(s) selected."
+        : "No project selected.";
 });
 
-function startBuild() {
+async function startBuild() {
     const name = appName.value.trim();
     const pkg = packageName.value.trim();
 
-    if (!name) {
-        message.textContent = "Please enter your app name.";
-        appName.focus();
+    if (!name || !pkg) {
+        message.textContent = "Enter app name and package name.";
         return;
     }
 
-    if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(pkg)) {
+    if (!selectedFiles.length) {
+        message.textContent = "Please select your HTML or ZIP project.";
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("appName", name);
+    formData.append("packageName", pkg);
+
+    selectedFiles.forEach(file => {
+        formData.append("files", file);
+    });
+
+    message.textContent = "Connecting to SK BUILD APK server...";
+
+    try {
+        const response = await fetch("/api/project/inspect", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Server error.");
+        }
+
         message.textContent =
-            "Please enter a valid package name, e.g. com.sk.myapp";
-        packageName.focus();
-        return;
-    }
+            "Project verified successfully! Files: " +
+            result.totalFiles +
+            ". APK engine integration is the next step.";
 
-    if (selectedFiles.length === 0) {
+        saveProject(name, pkg);
+
+    } catch (error) {
         message.textContent =
-            "Please upload your HTML or ZIP project first.";
-        projectFile.click();
-        return;
+            "Connection failed: " + error.message;
     }
-
-    const hasZip = selectedFiles.some(file =>
-        file.name.toLowerCase().endsWith(".zip")
-    );
-
-    const hasHtml = selectedFiles.some(file =>
-        /\.(html|htm)$/i.test(file.name)
-    );
-
-    if (!hasZip && !hasHtml) {
-        message.textContent =
-            "Your project must contain an HTML file or ZIP.";
-        return;
-    }
-
-    message.textContent =
-        "Project information validated successfully! APK build engine is not connected yet.";
-
-    saveProject(name, pkg);
 }
 
 function saveProject(name, pkg) {
-    let projects = JSON.parse(
+    const projects = JSON.parse(
         localStorage.getItem("skProjects") || "[]"
     );
 
     projects.push({
-        name: name,
+        name,
         packageName: pkg,
         date: new Date().toLocaleString()
     });
 
     localStorage.setItem("skProjects", JSON.stringify(projects));
-
     updateDashboard();
-
-    message.textContent =
-        "Project details saved successfully. Ready for backend integration.";
 }
 
 function updateDashboard() {
