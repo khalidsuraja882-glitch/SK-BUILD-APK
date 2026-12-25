@@ -1,494 +1,204 @@
 
-const express = require("express");
-const cors = require("cors");
-const multer = require("multer");
-const AdmZip = require("adm-zip");
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-const JOB_DIR = path.join("/tmp", "sk-build-apk-jobs");
-
-fs.mkdirSync(JOB_DIR, { recursive: true });
-
 // ======================================
-// FRONTEND DIRECTORY
+// SK BUILD APK - FRONTEND SCRIPT
 // ======================================
 
-const possibleFrontendDirs = [
-    __dirname,
-    path.join(__dirname, "public"),
-    path.join(__dirname, "www"),
-    path.join(__dirname, "client")
-];
+const API_BASE_URL = "https://sk-build-apk.onrender.com";
 
-const FRONTEND_DIR = possibleFrontendDirs.find(dir =>
-    fs.existsSync(path.join(dir, "index.html"))
-);
+const projectFile = document.getElementById("projectFile");
+const appName = document.getElementById("appName");
+const packageName = document.getElementById("packageName");
+const message = document.getElementById("message");
 
-if (FRONTEND_DIR) {
-    console.log("Website directory:", FRONTEND_DIR);
-    app.use(express.static(FRONTEND_DIR));
-} else {
-    console.error("WARNING: index.html was not found.");
-}
+let selectedFiles = [];
+let isBuilding = false;
 
 // ======================================
-// MIDDLEWARE
+// SELECT PROJECT FILES
 // ======================================
 
-app.use(cors({
-    origin: "*",
-    methods: ["GET", "POST", "OPTIONS"]
-}));
+if (projectFile) {
+    projectFile.addEventListener("change", function () {
+        selectedFiles = Array.from(this.files || []);
 
-app.use(express.json({ limit: "2mb" }));
-
-// ======================================
-// HOME
-// ======================================
-
-app.get("/", (req, res) => {
-    if (!FRONTEND_DIR) {
-        return res.status(404).send("Website index.html not found.");
-    }
-
-    res.sendFile(path.join(FRONTEND_DIR, "index.html"));
-});
-
-app.get("/index.html", (req, res) => {
-    if (!FRONTEND_DIR) {
-        return res.status(404).send("index.html not found.");
-    }
-
-    res.sendFile(path.join(FRONTEND_DIR, "index.html"));
-});
-
-// ======================================
-// UPLOAD CONFIGURATION
-// ======================================
-
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: {
-        fileSize: 50 * 1024 * 1024,
-        files: 30,
-        fieldSize: 1024 * 1024
-    },
-    fileFilter: (req, file, callback) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-
-        const allowed = [
-            ".zip", ".html", ".htm",
-            ".css", ".js", ".json",
-            ".png", ".jpg", ".jpeg",
-            ".svg", ".webp", ".gif",
-            ".ico", ".woff", ".woff2",
-            ".ttf", ".otf", ".mp3",
-            ".mp4"
-        ];
-
-        if (allowed.includes(ext)) {
-            return callback(null, true);
+        if (message) {
+            message.textContent = selectedFiles.length
+                ? selectedFiles.length + " file(s) selected."
+                : "No project selected.";
         }
-
-        callback(new Error("Unsupported file type: " + ext));
-    }
-});
-
-// ======================================
-// PROJECT PATH VALIDATION
-// ======================================
-
-function safeProjectPath(filePath) {
-    const normalized = String(filePath)
-        .replace(/\\/g, "/")
-        .replace(/^\.\/+/, "");
-
-    if (
-        !normalized ||
-        normalized.startsWith("/") ||
-        normalized.includes("\0") ||
-        normalized.split("/").some(part =>
-            part === ".." || part === ""
-        )
-    ) {
-        throw new Error("Unsafe project file path detected.");
-    }
-
-    return normalized;
-}
-
-// ======================================
-// HEALTH CHECK
-// ======================================
-
-app.get("/api/health", (req, res) => {
-    res.json({
-        success: true,
-        server: "SK BUILD APK",
-        status: "healthy",
-        websiteFound: Boolean(FRONTEND_DIR),
-        buildEngine: "GitHub Actions",
-        timestamp: new Date().toISOString()
     });
-});
-
-// ======================================
-// BUILD CONFIGURATION
-// ======================================
-
-function getBuildConfiguration() {
-    const owner = process.env.GITHUB_OWNER;
-    const repo = process.env.GITHUB_REPO;
-    const token = process.env.GITHUB_TOKEN;
-    const downloadSecret = process.env.BUILD_DOWNLOAD_SECRET;
-    const baseUrl = process.env.RENDER_EXTERNAL_URL;
-
-    if (!owner || !repo || !token || !downloadSecret || !baseUrl) {
-        throw new Error(
-            "Build engine is not configured. Check Render environment variables."
-        );
-    }
-
-    return {
-        owner,
-        repo,
-        token,
-        downloadSecret,
-        baseUrl: baseUrl.replace(/\/+$/, "")
-    };
 }
 
 // ======================================
-// PREPARE PROJECT ZIP
+// START APK BUILD
 // ======================================
 
-function prepareProject(files) {
-    const zip = new AdmZip();
+async function startBuild() {
+    if (isBuilding) return;
 
-    let hasHtml = false;
-    let totalSize = 0;
-    let totalFiles = 0;
+    const name = appName?.value.trim() || "";
+    const pkg = packageName?.value.trim() || "";
 
-    const projectFiles = [];
-
-    for (const file of files) {
-        const originalName = file.originalname;
-
-        if (path.extname(originalName).toLowerCase() === ".zip") {
-            let sourceZip;
-
-            try {
-                sourceZip = new AdmZip(file.buffer);
-            } catch (error) {
-                throw new Error("Invalid ZIP archive.");
-            }
-
-            const entries = sourceZip.getEntries();
-
-            if (entries.length > 500) {
-                throw new Error("Too many files in ZIP archive.");
-            }
-
-            for (const entry of entries) {
-                if (entry.isDirectory) continue;
-
-                const name = safeProjectPath(entry.entryName);
-                const data = entry.getData();
-
-                totalSize += data.length;
-                totalFiles++;
-
-                if (totalSize > 100 * 1024 * 1024) {
-                    throw new Error("Project exceeds the 100MB limit.");
-                }
-
-                if (
-                    /^index\.html$/i.test(name) ||
-                    /\/index\.html$/i.test(name)
-                ) {
-                    hasHtml = true;
-                }
-
-                zip.addFile(name, data);
-                projectFiles.push(name);
-            }
-        } else {
-            const name = safeProjectPath(originalName);
-
-            totalSize += file.size;
-            totalFiles++;
-
-            if (totalSize > 100 * 1024 * 1024) {
-                throw new Error("Project exceeds the 100MB limit.");
-            }
-
-            if (/^index\.html$/i.test(name)) {
-                hasHtml = true;
-            }
-
-            zip.addFile(name, file.buffer);
-            projectFiles.push(name);
-        }
+    if (!name || !pkg) {
+        message.textContent =
+            "Enter app name and package name.";
+        return;
     }
 
-    if (!hasHtml) {
-        throw new Error("Your project must contain index.html.");
+    const packageRegex =
+        /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+
+    if (!packageRegex.test(pkg)) {
+        message.textContent =
+            "Invalid package name. Example: com.sk.myapp";
+        return;
     }
 
-    if (totalFiles === 0) {
-        throw new Error("No project files were found.");
+    if (!selectedFiles.length) {
+        message.textContent =
+            "Please select your HTML or ZIP project.";
+        return;
     }
 
-    return {
-        buffer: zip.toBuffer(),
-        files: projectFiles,
-        totalFiles,
-        totalSize
-    };
-}
+    const formData = new FormData();
 
-// ======================================
-// SEND BUILD TO GITHUB ACTIONS
-// ======================================
+    formData.append("appName", name);
+    formData.append("packageName", pkg);
 
-async function dispatchBuild(buildId, config) {
-    const url =
-        `https://api.github.com/repos/${config.owner}/${config.repo}` +
-        "/actions/workflows/build-apk.yml/dispatches";
-
-    const response = await fetch(url, {
-        method: "POST",
-        headers: {
-            "Accept": "application/vnd.github+json",
-            "Authorization": `Bearer ${config.token}`,
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            ref: "main",
-            inputs: {
-                build_id: buildId
-            }
-        })
+    selectedFiles.forEach(file => {
+        formData.append("files", file, file.name);
     });
 
-    if (!response.ok) {
-        const errorText = await response.text();
+    isBuilding = true;
 
-        console.error("GitHub dispatch error:", errorText);
+    const buildButton =
+        document.getElementById("startBuildBtn") ||
+        document.querySelector('[onclick="startBuild()"]');
 
-        throw new Error(
-            "GitHub could not start the APK build. Check token permissions and workflow configuration."
-        );
+    if (buildButton) {
+        buildButton.disabled = true;
     }
-}
 
-// ======================================
-// PROJECT BUILD HANDLER
-// ======================================
-
-async function handleProjectBuild(req, res) {
-    let jobFile = null;
+    message.textContent =
+        "Uploading project and starting APK build...";
 
     try {
-        const appName = String(req.body.appName || "").trim();
-        const packageName = String(req.body.packageName || "").trim();
-
-        if (!appName || appName.length > 60) {
-            return res.status(400).json({
-                success: false,
-                error: "Application name is required and must be under 60 characters."
-            });
-        }
-
-        const packageRegex =
-            /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
-
-        if (!packageRegex.test(packageName)) {
-            return res.status(400).json({
-                success: false,
-                error: "Invalid package name."
-            });
-        }
-
-        const files = req.files || [];
-
-        if (!files.length) {
-            return res.status(400).json({
-                success: false,
-                error: "Please upload your project files."
-            });
-        }
-
-        const config = getBuildConfiguration();
-        const project = prepareProject(files);
-
-        const buildId = crypto.randomUUID();
-
-        const jobPath = path.join(
-            JOB_DIR,
-            `${buildId}.zip`
+        const response = await fetch(
+            `${API_BASE_URL}/api/project/inspect`,
+            {
+                method: "POST",
+                body: formData
+            }
         );
 
-        fs.writeFileSync(jobPath, project.buffer);
-        jobFile = jobPath;
+        const responseText = await response.text();
 
-        await dispatchBuild(buildId, config);
+        let result;
 
-        console.log("Build requested:", buildId);
-
-        return res.json({
-            success: true,
-            status: "queued",
-            buildId,
-            appName,
-            packageName,
-            totalFiles: project.totalFiles,
-            totalSize: project.totalSize,
-            files: project.files,
-            message: "Project uploaded successfully. APK build has been queued."
-        });
-
-    } catch (error) {
-        console.error("Build request error:", error);
-
-        if (jobFile && fs.existsSync(jobFile)) {
-            fs.unlinkSync(jobFile);
+        try {
+            result = JSON.parse(responseText);
+        } catch {
+            throw new Error(
+                "Server returned an invalid response."
+            );
         }
 
-        return res.status(400).json({
-            success: false,
-            error: error.message || "Project build request failed."
-        });
+        if (!response.ok || result.success === false) {
+            throw new Error(
+                result.error ||
+                result.message ||
+                `Server error (${response.status})`
+            );
+        }
+
+        saveProject(name, pkg);
+
+        const buildId = result.buildId || "";
+
+        message.textContent =
+            "APK build successfully queued! " +
+            "Files: " + (result.totalFiles || selectedFiles.length) +
+            (buildId ? " | Build ID: " + buildId : "");
+
+    } catch (error) {
+        console.error("SK BUILD APK Error:", error);
+
+        message.textContent =
+            "Build failed: " + error.message;
+
+    } finally {
+        isBuilding = false;
+
+        if (buildButton) {
+            buildButton.disabled = false;
+        }
     }
 }
 
 // ======================================
-// PROJECT ROUTES
+// SAVE PROJECT
 // ======================================
 
-app.post(
-    "/api/project/inspect",
-    upload.array("files", 30),
-    handleProjectBuild
-);
-
-app.post(
-    "/api/project/build",
-    upload.array("files", 30),
-    handleProjectBuild
-);
-
-// ======================================
-// GITHUB PROJECT DOWNLOAD
-// ======================================
-
-app.get("/api/build/download/:buildId", (req, res) => {
+function saveProject(name, pkg) {
     try {
-        const secret = process.env.BUILD_DOWNLOAD_SECRET;
-        const suppliedSecret = req.get("x-build-secret");
-
-        if (
-            !secret ||
-            !suppliedSecret ||
-            suppliedSecret !== secret
-        ) {
-            return res.status(401).json({
-                success: false,
-                error: "Unauthorized."
-            });
-        }
-
-        const buildId = req.params.buildId;
-
-        if (!/^[a-f0-9-]{36}$/i.test(buildId)) {
-            return res.status(400).json({
-                success: false,
-                error: "Invalid build ID."
-            });
-        }
-
-        const jobPath = path.join(
-            JOB_DIR,
-            `${buildId}.zip`
+        const projects = JSON.parse(
+            localStorage.getItem("skProjects") || "[]"
         );
 
-        if (!fs.existsSync(jobPath)) {
-            return res.status(404).json({
-                success: false,
-                error: "Project ZIP not found. The Render service may have restarted."
-            });
-        }
-
-        res.setHeader("Content-Type", "application/zip");
-
-        res.setHeader(
-            "Content-Disposition",
-            `attachment; filename="${buildId}.zip"`
-        );
-
-        const stream = fs.createReadStream(jobPath);
-
-        stream.on("error", error => {
-            console.error("Project download error:", error);
-
-            if (!res.headersSent) {
-                res.status(500).json({
-                    success: false,
-                    error: "Project download failed."
-                });
-            } else {
-                res.destroy(error);
-            }
+        projects.push({
+            name: name,
+            packageName: pkg,
+            date: new Date().toLocaleString()
         });
 
-        stream.pipe(res);
+        localStorage.setItem(
+            "skProjects",
+            JSON.stringify(projects)
+        );
+
+        updateDashboard();
 
     } catch (error) {
-        console.error("Download route error:", error);
-
-        res.status(500).json({
-            success: false,
-            error: "Project download failed."
-        });
+        console.error("Project saving error:", error);
     }
-});
+}
 
 // ======================================
-// UPLOAD ERROR HANDLER
+// UPDATE DASHBOARD
 // ======================================
 
-app.use((error, req, res, next) => {
-    console.error("Server error:", error);
+function updateDashboard() {
+    try {
+        const projects = JSON.parse(
+            localStorage.getItem("skProjects") || "[]"
+        );
 
-    if (error instanceof multer.MulterError) {
-        return res.status(400).json({
-            success: false,
-            error: error.code === "LIMIT_FILE_SIZE"
-                ? "File is too large. Maximum size is 50MB."
-                : error.code === "LIMIT_FILE_COUNT"
-                ? "Too many files uploaded."
-                : error.message
-        });
+        const projectCount =
+            document.getElementById("projectCount");
+
+        const buildCount =
+            document.getElementById("buildCount");
+
+        if (projectCount) {
+            projectCount.textContent = projects.length;
+        }
+
+        if (buildCount) {
+            buildCount.textContent =
+                localStorage.getItem("skBuildCount") || "0";
+        }
+
+    } catch (error) {
+        console.error("Dashboard update error:", error);
     }
-
-    return res.status(400).json({
-        success: false,
-        error: error.message || "Upload failed."
-    });
-});
+}
 
 // ======================================
-// START SERVER
+// INITIALIZE
 // ======================================
 
-app.listen(PORT, "0.0.0.0", () => {
-    console.log(
-        "SK BUILD APK server running on port " + PORT
-    );
-});
+updateDashboard();
+
+// ======================================
+// SK BUILD APK SCRIPT READY
+// ======================================
