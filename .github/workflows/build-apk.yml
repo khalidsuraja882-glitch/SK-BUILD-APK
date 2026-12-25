@@ -1,7 +1,13 @@
+
 name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Project build ID from Render"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -26,25 +32,115 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Prepare website assets
+      - name: Download uploaded project from Render
+        env:
+          BUILD_DOWNLOAD_SECRET: ${{ secrets.BUILD_DOWNLOAD_SECRET }}
+          BUILD_ID: ${{ inputs.build_id }}
+          RENDER_URL: https://sk-build-apk.onrender.com
         run: |
-          mkdir -p android/app/src/main/assets/www
+          test -n "$BUILD_DOWNLOAD_SECRET"
+          test -n "$BUILD_ID"
 
-          test -f index.html
+          curl --fail --silent --show-error \
+            --retry 3 \
+            -H "x-build-secret: $BUILD_DOWNLOAD_SECRET" \
+            "$RENDER_URL/api/build/download/$BUILD_ID" \
+            -o /tmp/sk-project.zip
 
-          cp index.html android/app/src/main/assets/www/
+          test -s /tmp/sk-project.zip
 
-          if [ -f style.css ]; then
-            cp style.css android/app/src/main/assets/www/
-          fi
+      - name: Extract and prepare uploaded project
+        run: |
+          python3 - <<'PY'
+          import os
+          import stat
+          import zipfile
+          import shutil
 
-          if [ -f script.js ]; then
-            cp script.js android/app/src/main/assets/www/
-          fi
+          archive = "/tmp/sk-project.zip"
+          extract_dir = "/tmp/sk-project"
+          destination = "android/app/src/main/assets/www"
 
-          if [ -d assets ]; then
-            cp -R assets/. android/app/src/main/assets/www/
-          fi
+          os.makedirs(extract_dir, exist_ok=True)
+          os.makedirs(destination, exist_ok=True)
+
+          total_size = 0
+
+          with zipfile.ZipFile(archive, "r") as z:
+              entries = z.infolist()
+
+              if len(entries) > 500:
+                  raise SystemExit("Too many files in project ZIP.")
+
+              for item in entries:
+                  name = item.filename.replace("\\", "/")
+                  parts = name.split("/")
+
+                  if (
+                      name.startswith("/") or
+                      ".." in parts or
+                      "\x00" in name
+                  ):
+                      raise SystemExit("Unsafe ZIP path detected.")
+
+                  mode = item.external_attr >> 16
+
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit("Symbolic links are not allowed.")
+
+                  total_size += item.file_size
+
+                  if total_size > 100 * 1024 * 1024:
+                      raise SystemExit("Project exceeds 100MB.")
+
+                  if not item.is_dir():
+                      target = os.path.realpath(
+                          os.path.join(extract_dir, name)
+                      )
+
+                      if not target.startswith(
+                          os.path.realpath(extract_dir) + os.sep
+                      ):
+                          raise SystemExit("Unsafe extraction path.")
+
+                  z.extract(item, extract_dir)
+
+          matches = []
+
+          for root, dirs, files in os.walk(extract_dir):
+              dirs[:] = [
+                  d for d in dirs
+                  if d != "__MACOSX"
+              ]
+
+              if "index.html" in files:
+                  matches.append(root)
+
+          if not matches:
+              raise SystemExit("Project does not contain index.html.")
+
+          project_root = min(matches, key=len)
+
+          for item in os.listdir(project_root):
+              source = os.path.join(project_root, item)
+              target = os.path.join(destination, item)
+
+              if os.path.isdir(source):
+                  shutil.copytree(
+                      source,
+                      target,
+                      dirs_exist_ok=True
+                  )
+              else:
+                  shutil.copy2(source, target)
+
+          if not os.path.isfile(
+              os.path.join(destination, "index.html")
+          ):
+              raise SystemExit("index.html preparation failed.")
+
+          print("Uploaded project prepared successfully.")
+          PY
 
       - name: Build APK
         run: |
@@ -57,3 +153,4 @@ jobs:
           name: SK-BUILD-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
