@@ -4,9 +4,39 @@ const cors = require("cors");
 const multer = require("multer");
 const AdmZip = require("adm-zip");
 const path = require("path");
+const fs = require("fs");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// ======================================
+// FRONTEND DIRECTORY
+// ======================================
+
+const possibleFrontendDirs = [
+    __dirname,
+    path.join(__dirname, "public"),
+    path.join(__dirname, "www"),
+    path.join(__dirname, "client")
+];
+
+const FRONTEND_DIR = possibleFrontendDirs.find(dir =>
+    fs.existsSync(path.join(dir, "index.html"))
+);
+
+if (FRONTEND_DIR) {
+    console.log("Website directory:", FRONTEND_DIR);
+
+    app.use(express.static(FRONTEND_DIR));
+} else {
+    console.error(
+        "WARNING: index.html was not found. Upload it to the repository."
+    );
+}
+
+// ======================================
+// MIDDLEWARE
+// ======================================
 
 app.use(cors({
     origin: "*",
@@ -14,7 +44,38 @@ app.use(cors({
 }));
 
 app.use(express.json({ limit: "2mb" }));
-app.use(express.static(__dirname));
+
+// ======================================
+// HOME ROUTE
+// ======================================
+
+app.get("/", (req, res) => {
+    if (FRONTEND_DIR) {
+        return res.sendFile(
+            path.join(FRONTEND_DIR, "index.html")
+        );
+    }
+
+    return res.status(404).send(
+        "SK BUILD APK: index.html was not found. Please add the website files to the repository."
+    );
+});
+
+// ======================================
+// INDEX HTML ROUTE
+// ======================================
+
+app.get("/index.html", (req, res) => {
+    if (FRONTEND_DIR) {
+        return res.sendFile(
+            path.join(FRONTEND_DIR, "index.html")
+        );
+    }
+
+    return res.status(404).send(
+        "Cannot find index.html. Check your GitHub project files."
+    );
+});
 
 // ======================================
 // UPLOAD CONFIGURATION
@@ -48,19 +109,6 @@ const upload = multer({
 });
 
 // ======================================
-// HOME ROUTE
-// ======================================
-
-app.get("/", (req, res) => {
-    res.json({
-        name: "SK BUILD APK",
-        status: "online",
-        version: "1.0.0",
-        message: "SK BUILD APK backend is running."
-    });
-});
-
-// ======================================
 // HEALTH CHECK
 // ======================================
 
@@ -69,6 +117,7 @@ app.get("/api/health", (req, res) => {
         success: true,
         server: "SK BUILD APK",
         status: "healthy",
+        websiteFound: Boolean(FRONTEND_DIR),
         timestamp: new Date().toISOString()
     });
 });
@@ -81,7 +130,6 @@ app.post(
     "/api/project/inspect",
     upload.array("files", 30),
     (req, res) => {
-
         try {
             const appName =
                 (req.body.appName || "").trim();
@@ -123,11 +171,12 @@ app.post(
             }
 
             let hasHtml = false;
-            let projectFiles = [];
+            const projectFiles = [];
             let totalSize = 0;
 
             const addFile = (filePath, size) => {
-                const normalized = filePath.replace(/\\/g, "/");
+                const normalized =
+                    filePath.replace(/\\/g, "/");
 
                 if (
                     normalized.startsWith("/") ||
@@ -158,12 +207,10 @@ app.post(
             };
 
             for (const file of files) {
-
                 const filename =
                     file.originalname.toLowerCase();
 
                 if (filename.endsWith(".zip")) {
-
                     let zip;
 
                     try {
@@ -192,7 +239,6 @@ app.post(
                             entry.header.size
                         );
                     }
-
                 } else {
                     addFile(
                         file.originalname,
