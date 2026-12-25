@@ -1,11 +1,13 @@
 
 {
   "name": "sk-build-apk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SK BUILD APK - HTML to Android APK Builder",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js"
   },
   "engines": {
     "node": "22.x"
