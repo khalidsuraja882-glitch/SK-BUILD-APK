@@ -1,0 +1,19 @@
+
+{
+  "name": "sk-build-apk",
+  "version": "1.0.0",
+  "description": "SK BUILD APK - HTML to Android APK Builder",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "cors": "^2.8.5",
+    "multer": "^2.0.2",
+    "adm-zip": "^0.5.16"
+  }
+}
