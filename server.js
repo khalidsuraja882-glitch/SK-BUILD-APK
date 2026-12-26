@@ -142,24 +142,34 @@ app.get("/api/health", (req, res) => {
 // ======================================
 
 function getBuildConfiguration() {
-    const owner = process.env.GITHUB_OWNER;
-    const repo = process.env.GITHUB_REPO;
-    const token = process.env.GITHUB_TOKEN;
-    const downloadSecret = process.env.BUILD_DOWNLOAD_SECRET;
-    const baseUrl = process.env.RENDER_EXTERNAL_URL;
+    const required = [
+        "GITHUB_OWNER",
+        "GITHUB_REPO",
+        "GITHUB_TOKEN",
+        "BUILD_DOWNLOAD_SECRET",
+        "RENDER_EXTERNAL_URL"
+    ];
 
-    if (!owner || !repo || !token || !downloadSecret || !baseUrl) {
+    const missing = required.filter(key =>
+        !process.env[key] ||
+        !process.env[key].trim()
+    );
+
+    if (missing.length > 0) {
+        console.error("Missing environment variables:", missing);
+
         throw new Error(
-            "Build engine is not configured. Check Render environment variables."
+            "Missing Render environment variables: " +
+            missing.join(", ")
         );
     }
 
     return {
-        owner,
-        repo,
-        token,
-        downloadSecret,
-        baseUrl: baseUrl.replace(/\/+$/, "")
+        owner: process.env.GITHUB_OWNER.trim(),
+        repo: process.env.GITHUB_REPO.trim(),
+        token: process.env.GITHUB_TOKEN.trim(),
+        downloadSecret: process.env.BUILD_DOWNLOAD_SECRET.trim(),
+        baseUrl: process.env.RENDER_EXTERNAL_URL.trim().replace(/\/+$/, "")
     };
 }
 
