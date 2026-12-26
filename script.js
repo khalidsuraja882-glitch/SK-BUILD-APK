@@ -11,6 +11,7 @@ const packageName = document.getElementById("packageName");
 const message = document.getElementById("message");
 
 let selectedFiles = [];
+let isBuilding = false;
 
 // ======================================
 // SELECT PROJECT FILES
@@ -20,29 +21,39 @@ if (projectFile) {
     projectFile.addEventListener("change", function () {
         selectedFiles = Array.from(this.files || []);
 
-        message.textContent = selectedFiles.length
-            ? selectedFiles.length + " file(s) selected."
-            : "No project selected.";
+        if (message) {
+            message.textContent = selectedFiles.length
+                ? selectedFiles.length + " file(s) selected."
+                : "No project selected.";
+        }
     });
 }
 
 // ======================================
-// START PROJECT INSPECTION
+// START APK BUILD
 // ======================================
 
 async function startBuild() {
+    if (isBuilding) return;
+
     const name = appName?.value.trim() || "";
     const pkg = packageName?.value.trim() || "";
 
     if (!name || !pkg) {
-        message.textContent =
-            "Enter app name and package name.";
+        showMessage("Enter app name and package name.");
         return;
     }
 
     if (!selectedFiles.length) {
-        message.textContent =
-            "Please select your HTML or ZIP project.";
+        showMessage("Please select your HTML or ZIP project.");
+        return;
+    }
+
+    const packageRegex =
+        /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+
+    if (!packageRegex.test(pkg)) {
+        showMessage("Enter a valid package name.");
         return;
     }
 
@@ -55,12 +66,13 @@ async function startBuild() {
         formData.append("files", file, file.name);
     });
 
-    message.textContent =
-        "Connecting to SK BUILD APK server...";
+    isBuilding = true;
+    setBuildButton(true);
+    showMessage("Uploading project to SK BUILD APK...");
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/project/inspect`,
+            `${API_BASE_URL}/api/project/build`,
             {
                 method: "POST",
                 body: formData
@@ -74,12 +86,10 @@ async function startBuild() {
         try {
             result = JSON.parse(responseText);
         } catch {
-            throw new Error(
-                "Server returned an invalid response."
-            );
+            throw new Error("Invalid response from server.");
         }
 
-        if (!response.ok) {
+        if (!response.ok || !result.success) {
             throw new Error(
                 result.error ||
                 result.message ||
@@ -87,23 +97,64 @@ async function startBuild() {
             );
         }
 
-        const totalFiles =
-            result.totalFiles ??
-            result.files?.length ??
-            selectedFiles.length;
+        if (!result.buildId) {
+            throw new Error(
+                "Server did not return a build ID."
+            );
+        }
 
-        message.textContent =
-            "Project verified successfully! Files: " +
-            totalFiles +
-            ". APK engine integration is the next step.";
+        saveProject({
+            name,
+            packageName: pkg,
+            buildId: result.buildId,
+            status: result.status || "queued",
+            date: new Date().toISOString()
+        });
 
-        saveProject(name, pkg);
+        showMessage(
+            "APK build queued successfully! Build ID: " +
+            result.buildId
+        );
+
+        selectedFiles = [];
+
+        if (projectFile) {
+            projectFile.value = "";
+        }
 
     } catch (error) {
         console.error("SK BUILD APK Error:", error);
 
-        message.textContent =
-            "Connection failed: " + error.message;
+        showMessage("Build failed: " + error.message);
+
+    } finally {
+        isBuilding = false;
+        setBuildButton(false);
+    }
+}
+
+// ======================================
+// MESSAGE
+// ======================================
+
+function showMessage(text) {
+    if (message) {
+        message.textContent = text;
+    }
+}
+
+// ======================================
+// BUILD BUTTON
+// ======================================
+
+function setBuildButton(disabled) {
+    const button = document.querySelector(
+        "#startBuildButton, #buildButton, [onclick='startBuild()']"
+    );
+
+    if (button) {
+        button.disabled = disabled;
+        button.style.opacity = disabled ? "0.6" : "1";
     }
 }
 
@@ -111,17 +162,13 @@ async function startBuild() {
 // SAVE PROJECT
 // ======================================
 
-function saveProject(name, pkg) {
+function saveProject(project) {
     try {
         const projects = JSON.parse(
             localStorage.getItem("skProjects") || "[]"
         );
 
-        projects.push({
-            name: name,
-            packageName: pkg,
-            date: new Date().toLocaleString()
-        });
+        projects.push(project);
 
         localStorage.setItem(
             "skProjects",
@@ -156,7 +203,9 @@ function updateDashboard() {
         }
 
         if (buildCount) {
-            buildCount.textContent = "0";
+            buildCount.textContent = projects.filter(
+                project => project.buildId
+            ).length;
         }
 
     } catch (error) {
@@ -171,5 +220,5 @@ function updateDashboard() {
 updateDashboard();
 
 // ======================================
-// SK BUILD APK SCRIPT READY
+// SK BUILD APK READY
 // ======================================
